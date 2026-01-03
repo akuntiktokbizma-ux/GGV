@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>R SHOP — Top Up Game</title>
+<link id="favicon" rel="icon" href="">
+<style>
+:root{--bg:#0f172a;--card:#111827;--text:#e5e7eb;--border:#1f2937;--accent:#22c55e;--accentText:#022c22}
+.light{--bg:#f9fafb;--card:#fff;--text:#020617;--border:#e5e7eb;--accent:#2563eb;--accentText:#fff}
+*{box-sizing:border-box;font-family:Inter,Arial}
+body{margin:0;background:var(--bg);color:var(--text);transition:.3s}
+header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.logoBox{width:46px;height:46px;border-radius:14px;background:var(--accent);color:var(--accentText);display:flex;align-items:center;justify-content:center;font-weight:900}
+.toggle{cursor:pointer;border:1px solid var(--border);padding:6px 12px;border-radius:10px}
+.container{max-width:1020px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;margin-top:14px}
+.selector button{margin:6px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--text);padding:8px 10px;cursor:pointer}
+.selector button.active{background:var(--accent);color:var(--accentText)}
+.price-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.price-item{border:1px solid var(--border);border-radius:14px;padding:10px;cursor:pointer;transition:.18s}
+.price-item:hover{transform:scale(.98)}
+.price-item.active{border-color:var(--accent);background:rgba(34,197,94,.12)}
+label{font-size:13px;color:#9ca3af}
+input,select{width:100%;padding:9px 10px;margin-top:2px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text)}
+button.send{margin-top:10px;width:100%;padding:12px;border-radius:14px;background:var(--accent);border:none;color:var(--accentText);font-weight:800;font-size:15px;cursor:pointer}
+.preview{max-width:150px;margin-top:10px;border-radius:14px}
+.history-item{font-size:13px;border-bottom:1px dashed var(--border);padding:6px 0}
+.badge{padding:2px 6px;border-radius:8px;border:1px dashed var(--border);font-size:10px;margin-left:4px}
+</style>
+</head>
+
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:10px">
+    <img id="logoMain" class="logoBox" src="" alt="R">
+    <div><b>R SHOP</b><div style="font-size:12px">Top Up Game Cepat • Aman</div></div>
+  </div>
+  <div class="toggle" onclick="toggleTheme()">🌙 / ☀️</div>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <label>Upload Logo / Banner</label>
+    <input type="file" id="logoInput" accept="image/*">
+    <img id="logoPreview" class="preview" style="display:none">
+  </div>
+
+  <div class="card">
+    <label>Pilih Game</label>
+    <div id="gameSelector" class="selector"></div>
+    <div id="gameImage" style="margin-top:10px"></div>
+    <div id="priceList" class="price-list"></div>
+  </div>
+
+  <div class="card">
+    <label>Nama Pembeli</label><input id="buyerName">
+    <label>ID (sesuai game)</label><input id="playerId">
+    <label>No WhatsApp Pembeli</label><input id="buyerWa">
+    <label>Email (opsional)</label><input id="buyerEmail">
+    <label>Metode Pembayaran</label>
+    <select id="payment">
+      <option value="">Pilih…</option><option>QRIS</option><option>DANA</option><option>OVO</option>
+      <option>GoPay</option><option>Bank Transfer</option><option>Indomaret / Alfamart</option>
+    </select>
+    <button class="send" onclick="send()">KONFIRMASI & WHATSAPP</button>
+    <div style="font-size:12px;margin-top:6px">⚠️ Harap berikan bukti transaksi/pembayaran.</div>
+  </div>
+
+  <div class="card">
+    <b>Riwayat Transaksi</b>
+    <div id="history"></div>
+  </div>
+
+</div>
+
+<script>
+// ===== API key 1x pembelian (dummy) =====
+const API_KEY = random() + "_R_SHOP";
+function random(){return Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase()}
+
+// ===== DATA GAME =====
+const GAMES={
+  "Free Fire":{image:"https://i.imgur.com/4YQwT0V.png",prices:[
+    {label:"70 Diamond",price:12000},{label:"140 Diamond",price:23000},{label:"355 Diamond",price:55000},
+    {label:"500 Diamond",price:78000},{label:"720 Diamond",price:109000},{label:"1000 Diamond",price:150000}
+  ]},
+  "Mobile Legends":{image:"https://i.imgur.com/4A44sQo.png",prices:[
+    {label:"86 Diamonds",price:24000},{label:"172 Diamonds",price:46000},{label:"257 Diamonds",price:69000},
+    {label:"514 Diamonds",price:135000},{label:"878 Diamonds",price:219000}
+  ]},
+  "PUBG Mobile":{image:"https://i.imgur.com/3vlqi3z.png",prices:[
+    {label:"60 UC",price:15000},{label:"300 + 25 UC",price:72000},{label:"600 + 60 UC",price:139000},{label:"1500 + 300 UC",price:329000}
+  ]}
+};
+
+const OWNER=["62","821","8999","8957"].join("");
+let selectedGame=null,selectedPrice=null;
+
+// render
+const gs=document.getElementById("gameSelector");
+for(const g in GAMES){
+  const b=document.createElement("button");
+  b.textContent=g; b.onclick=()=>chooseGame(g,b); gs.appendChild(b);
+}
+function chooseGame(g,btn){
+  selectedGame=g;selectedPrice=null;
+  document.querySelectorAll("#gameSelector button").forEach(x=>x.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("gameImage").innerHTML=`<img src="${GAMES[g].image}" style="max-width:230px;border-radius:18px">`;
+  const wrap=document.getElementById("priceList"); wrap.innerHTML="";
+  GAMES[g].prices.forEach(p=>{
+    const d=document.createElement("div"); d.className="price-item";
+    d.innerHTML=`<b>${p.label}</b><br><small>Rp ${p.price.toLocaleString()}</small>`;
+    d.onclick=()=>{selectedPrice=p;document.querySelectorAll(".price-item").forEach(x=>x.classList.remove("active"));d.classList.add("active")};
+    wrap.appendChild(d);
+  });
+}
+
+// upload logo -> logo+favicon
+document.getElementById("logoInput").addEventListener("change",e=>{
+  const file=e.target.files[0]; if(!file)return;
+  const url=URL.createObjectURL(file);
+  document.getElementById("logoPreview").src=url;
+  document.getElementById("logoPreview").style.display="block";
+  document.getElementById("logoMain").src=url;
+  document.getElementById("favicon").href=url;
+});
+
+// theme
+function toggleTheme(){document.body.classList.toggle("light")}
+
+// send WA
+function send(){
+  const name=buyerName.value.trim(),pid=playerId.value.trim(),wa=buyerWa.value.trim(),email=buyerEmail.value.trim(),pay=payment.value;
+  if(!selectedGame)return alert("Pilih game"); if(!selectedPrice)return alert("Pilih nominal");
+  if(!name||!pid||!wa)return alert("Lengkapi data wajib"); if(!pay)return alert("Pilih metode");
+  const msg=`KONFIRMASI TOP UP
+--------------------
+Nama   : ${name}
+ID     : ${pid}
+Game   : ${selectedGame}
+Paket  : ${selectedPrice.label}
+Harga  : Rp ${selectedPrice.price.toLocaleString()}
+No WA  : ${wa}
+Email  : ${email||"-"}
+Metode : ${pay}
+APIKEY : ${API_KEY}
+--------------------
+Harap kirim bukti transaksi/pembayaran.`;
+  window.open(`https://wa.me/${OWNER}?text=${encodeURIComponent(msg)}`,"_blank");
+  saveHistory({name,game:selectedGame,price:selectedPrice.label,total:selectedPrice.price});
+}
+
+// history
+function saveHistory(r){
+  const arr=JSON.parse(localStorage.getItem("rshop")||"[]");arr.unshift({...r,ts:new Date().toLocaleString()});
+  localStorage.setItem("rshop",JSON.stringify(arr));renderHistory();
+}
+function renderHistory(){
+  const arr=JSON.parse(localStorage.getItem("rshop")||"[]");
+  history.innerHTML="";arr.slice(0,10).forEach(r=>{
+    const d=document.createElement("div");d.className="history-item";
+    d.innerHTML=`${r.ts} — <b>${r.name}</b> (${r.game}) <span class="badge">${r.price}</span> <span class="badge">Rp ${r.total.toLocaleString()}</span>`;
+    history.appendChild(d);
+  });
+}
+renderHistory();
+</script>
+</body>
+</html>
